@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>配達分割ツール | 明治牛乳宅配センター松代商店</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --primary:#4fc3f7; --primary-dark:#29b6f6; --primary-light:#b3e5fc; --primary-pale:#e1f5fe;
+      --accent-green:#66bb6a; --accent-orange:#ffa726; --accent-purple:#ab47bc; --error-red:#ef5350;
+      --text:#333; --text-light:#666;
+      --shadow:0 15px 40px rgba(79,195,247,.2);
+      --radius:20px; --radius-sm:12px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      font-family:'Noto Sans JP',sans-serif; min-height:100vh;
+      background:linear-gradient(180deg,var(--primary-pale) 0%, #fff 50%, var(--primary-pale) 100%);
+      color:var(--text); line-height:1.6;
+    }
+    .password-screen{
+      position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+      z-index:1000; background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+    }
+    .password-screen.hidden{display:none}
+    .password-box{
+      background:#fff; padding:50px; border-radius:var(--radius); box-shadow:var(--shadow);
+      text-align:center; max-width:450px; width:90%;
+    }
+    .password-box .logo{font-size:60px;margin-bottom:15px}
+    .password-box h2{font-size:22px;color:var(--primary-dark);margin-bottom:5px}
+    .password-box .shop-name{font-size:15px;color:var(--text-light);margin-bottom:25px}
+    .password-input-group{display:flex; gap:10px}
+    .password-input-group input{
+      flex:1; padding:15px 20px; border:2px solid #ddd; border-radius:var(--radius-sm); font-size:16px;
+    }
+    .password-input-group button{
+      padding:15px 30px; background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+      color:#fff; border:none; border-radius:var(--radius-sm); font-size:16px; font-weight:700; cursor:pointer;
+    }
+    .password-error{color:#e53935;margin-top:15px;font-size:14px;display:none}
+    .password-error.show{display:block}
+
+    .main-content{display:none; position:relative; z-index:1}
+    .main-content.visible{display:block}
+    .container{max-width:1100px; margin:0 auto; padding:20px}
+
+    .header{
+      background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+      color:#fff; padding:25px 30px; border-radius:var(--radius); margin-bottom:20px;
+      box-shadow:var(--shadow);
+    }
+    .header .brand{display:flex; align-items:center; gap:15px}
+    .header .brand-logo{font-size:45px}
+    .header .brand-text h1{font-size:26px;font-weight:900}
+    .header .brand-text .shop-name{font-size:14px; opacity:.9}
+
+    .card{
+      background:rgba(255,255,255,.98);
+      border-radius:var(--radius);
+      padding:25px; margin-bottom:20px;
+      box-shadow:0 5px 20px rgba(0,0,0,.06);
+      border:1px solid rgba(79,195,247,.2);
+    }
+    .card h2{
+      font-size:18px; font-weight:700; margin-bottom:20px;
+      display:flex; align-items:center; gap:10px; color:var(--primary-dark);
+    }
+    .card h2 .step{
+      background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+      color:#fff; width:32px; height:32px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center; font-size:14px;
+    }
+
+    .drop-zone{
+      border:3px dashed var(--primary-light);
+      border-radius:var(--radius-sm);
+      padding:40px; text-align:center; cursor:pointer;
+      transition:all .3s;
+      background:var(--primary-pale);
+    }
+    .drop-zone.dragover{border-color:var(--primary-dark); border-style:solid}
+    .drop-zone.loaded{border-color:var(--accent-green); background:#e8f5e9}
+    .file-info{
+      margin-top:15px; padding:12px 15px; background:#e8f5e9; border-radius:var(--radius-sm);
+      display:none; align-items:center; gap:10px; font-weight:500; color:#2e7d32;
+    }
+    .file-info.show{display:flex}
+
+    .course-name-row{
+      margin-top:15px; padding:15px; 
+      background:linear-gradient(135deg, #e3f2fd, #bbdefb); 
+      border-radius:var(--radius-sm);
+      border:2px solid var(--primary);
+      display:none; align-items:center; gap:15px;
+    }
+    .course-name-row.show{display:flex}
+    .course-name-row label{
+      font-weight:700; color:var(--primary-dark); white-space:nowrap;
+    }
+    .course-name-row input{
+      flex:1; padding:10px 15px; border:2px solid var(--primary-light);
+      border-radius:var(--radius-sm); font-size:15px; font-family:inherit;
+    }
+    .course-name-row .hint{font-size:11px; color:var(--text-light)}
+
+    .delivery-stats{
+      margin-top:15px; padding:20px; 
+      background:linear-gradient(135deg, #fff8e1, #ffecb3); 
+      border-radius:var(--radius-sm);
+      border:2px solid var(--accent-orange);
+      display:none;
+    }
+    .delivery-stats.show{display:block}
+    .delivery-stats .main-stat{
+      display:flex; align-items:center; gap:15px; margin-bottom:10px;
+    }
+    .delivery-stats .stat-icon{font-size:40px}
+    .delivery-stats .stat-number{
+      font-size:42px; font-weight:900; color:#e65100;
+    }
+    .delivery-stats .stat-label{
+      font-size:16px; font-weight:700; color:#f57c00;
+    }
+    .delivery-stats .stat-detail{
+      font-size:13px; color:#795548; margin-top:5px;
+    }
+
+    .settings-row{display:flex; align-items:center; gap:15px; margin-bottom:15px; flex-wrap:wrap}
+    .settings-row label{font-weight:600; font-size:14px}
+    select, input[type="number"], input[type="text"]{
+      padding:10px 12px; border:2px solid var(--primary-light);
+      border-radius:var(--radius-sm); font-size:15px; font-family:inherit; background:#fff;
+    }
+    .hint{font-size:12px; color:var(--text-light)}
+    .warn{font-size:12px; color:#c62828; font-weight:700}
+
+    .date-input-group{
+      display:flex; align-items:center; gap:5px; flex-wrap:wrap;
+    }
+    .date-input-group input{
+      width:70px; text-align:center;
+    }
+    .date-input-group input.year-input{
+      width:80px;
+    }
+    .date-input-group .date-separator{
+      color:var(--text-light); font-weight:600;
+    }
+    .date-preview{
+      margin-left:15px; padding:8px 15px;
+      background:linear-gradient(135deg, #e8f5e9, #c8e6c9);
+      border-radius:var(--radius-sm);
+      font-weight:700; color:#2e7d32;
+      font-size:14px;
+    }
+    .date-preview.error{
+      background:linear-gradient(135deg, #ffebee, #ffcdd2);
+      color:#c62828;
+    }
+
+    /* ★ ファイル更新日の参考表示 */
+    .file-date-hint{
+      margin-top:10px; padding:10px 15px;
+      background:linear-gradient(135deg, #fff3e0, #ffe0b2);
+      border-radius:var(--radius-sm);
+      border:1px solid var(--accent-orange);
+      font-size:13px; color:#e65100;
+      display:none;
+    }
+    .file-date-hint.show{display:block}
+    .file-date-hint .hint-icon{margin-right:8px}
+    .file-date-hint .use-btn{
+      margin-left:10px; padding:4px 12px;
+      background:var(--accent-orange); color:#fff;
+      border:none; border-radius:15px;
+      font-size:12px; font-weight:700;
+      cursor:pointer;
+    }
+    .file-date-hint .use-btn:hover{
+      background:#fb8c00;
+    }
+
+    .mode-tabs{
+      display:flex; gap:0; margin-bottom:20px; 
+      background:#e0e0e0; border-radius:var(--radius-sm); padding:4px;
+    }
+    .mode-tab{
+      flex:1; padding:12px 20px; text-align:center;
+      font-weight:700; font-size:14px; cursor:pointer;
+      border-radius:calc(var(--radius-sm) - 2px);
+      transition:all .3s; color:var(--text-light);
+      border:none; background:transparent;
+    }
+    .mode-tab:hover{background:rgba(255,255,255,.5)}
+    .mode-tab.active{
+      background:#fff; color:var(--primary-dark);
+      box-shadow:0 2px 8px rgba(0,0,0,.1);
+    }
+    .mode-tab .tab-icon{margin-right:8px}
+
+    .tantou-grid{display:grid; gap:10px}
+    .tantou-row{
+      display:flex; align-items:center; gap:10px; padding:12px 15px;
+      background:var(--primary-pale); border-radius:var(--radius-sm); flex-wrap:wrap;
+    }
+    .tantou-row .badge{
+      background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+      color:#fff; padding:8px 15px; border-radius:20px;
+      font-weight:700; font-size:13px; min-width:70px; text-align:center;
+    }
+    .tantou-row span{color:var(--text-light); font-size:13px}
+    .tantou-row input[type="text"]{flex:1; min-width:80px}
+    .tantou-row input[type="number"]{width:70px; flex:none}
+    
+    .tantou-row .name-input{
+      min-width:100px; max-width:150px;
+      border-color:#a5d6a7 !important;
+      background:#f1f8e9 !important;
+    }
+    .tantou-row .name-label{
+      color:#558b2f; font-weight:600; font-size:12px;
+    }
+
+    .tantou-count{
+      background:linear-gradient(135deg, #e8f5e9, #c8e6c9);
+      color:#2e7d32; padding:6px 12px; border-radius:15px;
+      font-weight:700; font-size:12px; white-space:nowrap;
+      min-width:70px; text-align:center;
+      border:1px solid #a5d6a7;
+    }
+    .tantou-count.warning{
+      background:linear-gradient(135deg, #fff3e0, #ffe0b2);
+      color:#e65100; border-color:#ffcc80;
+    }
+    .tantou-count.error{
+      background:linear-gradient(135deg, #ffebee, #ffcdd2);
+      color:#c62828; border-color:#ef9a9a;
+    }
+
+    .kensu-summary{
+      margin-top:15px; padding:15px; background:#f5f5f5;
+      border-radius:var(--radius-sm); font-size:13px;
+    }
+    .kensu-summary .summary-row{
+      display:flex; justify-content:space-between; padding:5px 0;
+      border-bottom:1px dashed #ddd;
+    }
+    .kensu-summary .summary-row:last-child{border-bottom:none}
+    .kensu-summary .summary-total{
+      font-weight:700; color:var(--primary-dark); font-size:14px;
+      margin-top:10px; padding-top:10px; border-top:2px solid var(--primary);
+    }
+    .kensu-summary .match{color:#2e7d32}
+    .kensu-summary .mismatch{color:#c62828}
+
+    .merge-info{
+      margin-top:15px; padding:15px; 
+      background:linear-gradient(135deg, #f3e5f5, #e1bee7);
+      border-radius:var(--radius-sm); font-size:13px;
+      border:2px solid var(--accent-purple);
+      display:none;
+    }
+    .merge-info.show{display:block}
+    .merge-info .merge-title{
+      font-weight:700; color:#7b1fa2; margin-bottom:10px;
+      display:flex; align-items:center; gap:8px;
+    }
+    .merge-info .merge-item{
+      padding:8px 12px; background:rgba(255,255,255,.7);
+      border-radius:8px; margin-bottom:8px;
+    }
+    .merge-info .merge-item:last-child{margin-bottom:0}
+
+    .btn-container{text-align:center; padding:10px 0}
+    .btn{
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      padding:15px 40px; font-size:16px; font-weight:700; font-family:inherit;
+      border:none; border-radius:30px; cursor:pointer; transition:all .3s;
+    }
+    .btn-primary{
+      background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+      color:#fff; box-shadow:0 8px 25px rgba(79,195,247,.4);
+    }
+    .btn-primary:disabled{opacity:.5; cursor:not-allowed}
+    .btn-success{
+      background:linear-gradient(135deg,var(--accent-green), #43a047);
+      color:#fff; box-shadow:0 8px 25px rgba(102,187,106,.4);
+    }
+
+    .check-result{
+      padding:15px 20px; border-radius:var(--radius-sm); margin-bottom:20px;
+      display:none; align-items:center; gap:12px;
+    }
+    .check-result.show{display:flex}
+    .check-result.success{background:linear-gradient(135deg,#e8f5e9,#c8e6c9); border:2px solid var(--accent-green)}
+    .check-result.error{background:linear-gradient(135deg,#ffebee,#ffcdd2); border:2px solid var(--error-red)}
+    .check-result .icon{font-size:28px}
+    .check-result.success .text{color:#2e7d32; font-weight:600}
+    .check-result.error .text{color:#c62828; font-weight:600}
+    .check-result .detail{font-size:13px; margin-top:3px}
+
+    .results-grid{
+      display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
+      gap:20px;
+    }
+    .result-box{
+      background:#fff; border-radius:var(--radius-sm); overflow:hidden;
+      box-shadow:0 3px 15px rgba(0,0,0,.08);
+      border:2px solid var(--primary-light);
+    }
+    .result-box.total{border-color:var(--accent-green); border-width:3px}
+    .result-box.merged{border-color:var(--accent-purple); border-width:3px}
+    .result-header{
+      background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+      color:#fff; padding:15px; font-weight:700; font-size:15px;
+      display:flex; align-items:center; gap:10px;
+    }
+    .result-box.total .result-header{background:linear-gradient(135deg,var(--accent-green), #43a047)}
+    .result-box.merged .result-header{background:linear-gradient(135deg,var(--accent-purple), #8e24aa)}
+    .result-table{width:100%; border-collapse:collapse}
+    .result-table th{
+      background:var(--primary-pale); padding:10px 12px; text-align:left;
+      font-size:12px; font-weight:600; color:var(--text-light);
+      border-bottom:2px solid var(--primary-light);
+    }
+    .result-table th:last-child{text-align:right; width:90px}
+    .result-table td{
+      padding:8px 12px; border-bottom:1px solid #eee; font-size:13px;
+    }
+    .result-table td:last-child{text-align:right; font-weight:600; width:90px}
+    .result-table .sum-row{background:#fff8e1}
+    .result-table .sum-row td{font-weight:700; border-bottom:none}
+
+    .hidden{display:none!important}
+    .footer{text-align:center; padding:30px; color:var(--text-light); font-size:13px}
+    .footer .brand{color:var(--primary-dark); font-weight:700}
+  </style>
+</head>
+
+<body>
+  <div class="password-screen" id="passwordScreen">
+    <div class="password-box">
+      <div class="logo">🥛</div>
+      <h2>配達分割ツール</h2>
+      <p class="shop-name">明治牛乳宅配センター 松代商店</p>
+      <div class="password-input-group">
+        <input type="password" id="passwordInput" placeholder="パスワード"
+               onkeypress="if(event.key==='Enter')checkPassword()">
+        <button onclick="checkPassword()">入る</button>
+      </div>
+      <p class="password-error" id="passwordError">❌ パスワードが違います</p>
+      <p style="margin-top:12px; font-size:12px; color:#777;">
+        ※保存は「UTF-8」で（真っ白防止）
+      </p>
+    </div>
+  </div>
+
+  <div class="main-content" id="mainContent">
+    <div class="container">
+      <header class="header">
+        <div class="brand">
+          <span class="brand-logo">🥛</span>
+          <div class="brand-text">
+            <h1>配達分割ツール</h1>
+            <p class="shop-name">明治牛乳宅配センター 松代商店</p>
+          </div>
+        </div>
+        <div style="font-size:12px; opacity:.9; margin-top:8px;">
+          ✅ 日付自動検出 / ✅ 配達軒数表示 / ✅ 軒数指定モード / ✅ 担当者名入力 / ✅ 顧客名表示 / ✅ 同名担当の自動合算
+        </div>
+      </header>
+
+      <!-- ① ファイルアップロード -->
+      <div class="card">
+        <h2><span class="step">1</span>楽配くんデータをアップロード</h2>
+
+        <div class="drop-zone" id="dropZone">
+          <h3>ここにファイルをドラッグ＆ドロップ</h3>
+          <p>対応形式: .xlsx, .csv</p>
+        </div>
+        <input type="file" id="fileInput" accept=".xlsx,.csv" style="display:none;">
+
+        <div class="file-info" id="fileInfo">
+          <span>✅</span>
+          <span id="fileName"></span>
+        </div>
+
+        <div class="course-name-row" id="courseNameRow">
+          <label>📍 コース名:</label>
+          <input type="text" id="courseNameInput" placeholder="例: Aコース">
+          <span class="hint">※ファイル名から自動入力。編集可能です。</span>
+        </div>
+
+        <div class="delivery-stats" id="deliveryStats">
+          <div class="main-stat">
+            <span class="stat-icon">🏠</span>
+            <div>
+              <div class="stat-label">本日の配達軒数</div>
+              <div><span class="stat-number" id="deliveryCount">0</span><span style="font-size:20px; color:#e65100; font-weight:700"> 軒</span></div>
+            </div>
+          </div>
+          <div class="stat-detail" id="deliveryDetail"></div>
+        </div>
+      </div>
+
+      <!-- ② 日付指定 & 分割設定 -->
+      <div class="card">
+        <h2><span class="step">2</span>日付指定 & 分割設定</h2>
+
+        <div class="settings-row">
+          <label>📅 配達日:</label>
+          <div class="date-input-group">
+            <input type="number" id="yearInput" class="year-input" min="2020" max="2100" placeholder="年" oninput="onDateChange()">
+            <span class="date-separator">年</span>
+            <input type="number" id="monthInput" min="1" max="12" placeholder="月" oninput="onDateChange()">
+            <span class="date-separator">月</span>
+            <input type="number" id="dayInput" min="1" max="31" placeholder="日" oninput="onDateChange()">
+            <span class="date-separator">日</span>
+          </div>
+          <div class="date-preview" id="datePreview">日付を入力してください</div>
+        </div>
+
+        <!-- ★ ファイル更新日の参考表示 -->
+        <div class="file-date-hint" id="fileDateHint">
+          <span class="hint-icon">💡</span>
+          <span>参考：ファイル更新日は <strong id="fileDateText"></strong> です</span>
+          <button class="use-btn" onclick="useFileDate()">この日付を使う</button>
+        </div>
+
+        <div style="margin-bottom:15px;">
+          <span class="hint">※ファイル名から自動検出します。検出できない場合は手動で入力してください。</span>
+        </div>
+
+        <div class="settings-row">
+          <label>商品コード表示:</label>
+          <select id="codeMode">
+            <option value="name">出さない（商品名だけ）</option>
+            <option value="code">出す（商品コード＋商品名）</option>
+          </select>
+          <span class="hint">※変更したら「集計を実行する」を押し直してください</span>
+          <span class="warn" id="codeWarn" style="display:none;">（このファイルに商品コード列が無いので、商品名のみで出力します）</span>
+        </div>
+
+        <div class="settings-row">
+          <label>分割数:</label>
+          <select id="bunkatsu" onchange="updateTantouRows()">
+            <option value="2">2分割</option>
+            <option value="3">3分割</option>
+            <option value="4">4分割</option>
+            <option value="5">5分割</option>
+          </select>
+        </div>
+
+        <div class="mode-tabs">
+          <button class="mode-tab active" id="tabCode" onclick="switchMode('code')">
+            <span class="tab-icon">🔢</span>コード指定
+          </button>
+          <button class="mode-tab" id="tabKensu" onclick="switchMode('kensu')">
+            <span class="tab-icon">🏠</span>軒数指定
+          </button>
+        </div>
+
+        <div class="tantou-grid" id="tantouGrid"></div>
+
+        <div class="kensu-summary hidden" id="kensuSummary">
+          <div id="kensuSummaryContent"></div>
+        </div>
+
+        <div class="merge-info" id="mergeInfo">
+          <div class="merge-title">🔗 同名担当の自動合算</div>
+          <div id="mergeInfoContent"></div>
+        </div>
+      </div>
+
+      <!-- ③ 実行 -->
+      <div class="btn-container">
+        <button class="btn btn-primary" id="executeBtn" onclick="execute()" disabled>
+          🚀 集計を実行する
+        </button>
+      </div>
+
+      <!-- ④ 結果 -->
+      <div class="card hidden" id="resultCard">
+        <h2><span class="step">3</span>集計結果</h2>
+
+        <div class="check-result" id="tantouCheckResult">
+          <span class="icon"></span>
+          <div>
+            <div class="text"></div>
+            <div class="detail"></div>
+          </div>
+        </div>
+
+        <div class="results-grid" id="resultsGrid"></div>
+
+        <div class="btn-container">
+          <button class="btn btn-success" onclick="downloadExcel()">📥 Excelダウンロード</button>
+        </div>
+      </div>
+
+      <footer class="footer">
+        <span class="brand">明治牛乳宅配センター 松代商店</span> | 配達分割ツール
+      </footer>
+    </div>
+  </div>
+
+<script>
+/*** ====== 設定 ====== ***/
+const PASSWORD = "password";
+
+/*** ====== 変数 ====== ***/
+let sheetData = [];
+let headerRow = -1;
+let headers = [];
+let colIndex = { code:-1, product:-1, productCode:-1, qty:-1, customerName:-1 };
+
+let uniqueCodes = [];
+let codeToFirstLast = new Map();
+let codeAliasToCode = new Map();
+let codeToCustomerName = new Map();
+let maxCodeLen = 0;
+
+let deliveryCustomers = [];
+let totalDeliveryCount = 0;
+
+let inputMode = 'code';
+let originalFileName = "";
+
+let results = [];
+let mergedResults = [];
+
+// ★ ファイル更新日を保持
+let fileLastModified = null;
+
+const WEEKDAY_NAMES = ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"];
+
+/*** ====== util ====== ***/
+function toHalfWidth(str){
+  return String(str ?? "")
+    .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+    .replace(/　/g, " ")
+    .replace(/[（）]/g, s => s === "（" ? "(" : ")");
+}
+function normCompact(str){
+  return toHalfWidth(str).trim().replace(/\s+/g,"");
+}
+function parseDayHeader(h){
+  const s = normCompact(h);
+  let m = s.match(/^(\d{1,2})日$/);
+  if (m) return Number(m[1]);
+  m = s.match(/^(\d{1,2})$/);
+  if (m) return Number(m[1]);
+  return null;
+}
+function isLikelyCodeHeader(h){
+  const s = normCompact(h);
+  return /宅配先.*コード/.test(s) || /顧客.*コード/.test(s) || s==="宅配先コード" || s==="顧客コード";
+}
+function isLikelyProductHeader(h){
+  const s = normCompact(h);
+  return /商品.*名称/.test(s) || /商品.*名/.test(s);
+}
+function isLikelyProductCodeHeader(h){
+  const s = normCompact(h);
+  return /商品.*コード/.test(s) || s==="商品コード" || s==="商品CD" || /商品ｺｰﾄﾞ/.test(s);
+}
+function isLikelyCustomerNameHeader(h){
+  const s = normCompact(h);
+  return /宅配先.*名称/.test(s) || /宅配先.*名/.test(s) || /顧客.*名/.test(s) || s==="宅配先名称" || s==="宅配先名" || s==="顧客名" || s==="氏名" || s==="名前";
+}
+function normCodeValue(v){
+  const s = String(v ?? "").trim();
+  if (s === "") return "";
+  if (/^\d+(\.0+)?$/.test(s)) return s.replace(/\.0+$/, "");
+  return s;
+}
+function toIntQty(v){
+  const s0 = toHalfWidth(String(v ?? "").trim());
+  if (s0 === "" || s0 === "休") return 0;
+  const s = s0.replace(/,/g,"").replace(/[^\d\-]/g,"");
+  if (s === "" || s === "-") return 0;
+  const n = Number(s);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(n);
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" }[m]));
+}
+function getUseCodeMode(){
+  const mode = document.getElementById("codeMode").value;
+  const hasCol = colIndex.productCode >= 0;
+  const warn = document.getElementById("codeWarn");
+  if (mode === "code" && !hasCol){
+    warn.style.display = "inline";
+    return "name";
+  }
+  warn.style.display = "none";
+  return mode;
+}
+function removeExtension(filename){
+  return filename.replace(/\.[^/.]+$/, "");
+}
+function shortenName(name, maxLen = 6){
+  if (!name) return "";
+  const s = String(name).trim();
+  if (s.length <= maxLen) return s;
+  return s.substring(0, maxLen) + "…";
+}
+
+function extractDateFromFilename(filename){
+  const s = toHalfWidth(filename);
+  
+  let m = s.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (m) {
+    return { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
+  }
+  
+  m = s.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (m) {
+    return { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
+  }
+  
+  m = s.match(/(\d{4})(\d{2})(\d{2})/);
+  if (m) {
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    if (y >= 2020 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+      return { year: y, month: mo, day: d };
+    }
+  }
+  
+  return null;
+}
+
+function formatFullDate(year, month, day){
+  if (!year || !month || !day) return null;
+  
+  const date = new Date(year, month - 1, day);
+  if (isNaN(date.getTime())) return null;
+  
+  const weekday = WEEKDAY_NAMES[date.getDay()];
+  return `${year}年${month}月${day}日（${weekday}）`;
+}
+
+function updateDatePreview(){
+  const year = parseInt(document.getElementById("yearInput").value);
+  const month = parseInt(document.getElementById("monthInput").value);
+  const day = parseInt(document.getElementById("dayInput").value);
+  
+  const previewEl = document.getElementById("datePreview");
+  
+  if (!year || !month || !day) {
+    previewEl.textContent = "日付を入力してください";
+    previewEl.classList.add("error");
+    return;
+  }
+  
+  const formatted = formatFullDate(year, month, day);
+  if (formatted) {
+    previewEl.textContent = formatted;
+    previewEl.classList.remove("error");
+  } else {
+    previewEl.textContent = "無効な日付です";
+    previewEl.classList.add("error");
+  }
+}
+
+function onDateChange(){
+  updateDatePreview();
+  syncDayColumn();
+  buildDeliveryCustomers();
+  updateDeliveryStatsDisplay();
+  updateTantouRows();
+}
+
+// ★ ファイル更新日を使うボタン
+function useFileDate(){
+  if (fileLastModified) {
+    const d = fileLastModified;
+    document.getElementById("yearInput").value = d.getFullYear();
+    document.getElementById("monthInput").value = d.getMonth() + 1;
+    document.getElementById("dayInput").value = d.getDate();
+    onDateChange();
+  }
+}
+
+/*** ====== password ====== ***/
+function checkPassword(){
+  if (PASSWORD === ""){
+    document.getElementById("passwordScreen").classList.add("hidden");
+    document.getElementById("mainContent").classList.add("visible");
+    return;
+  }
+  const input = document.getElementById("passwordInput").value;
+  if (input === PASSWORD){
+    document.getElementById("passwordScreen").classList.add("hidden");
+    document.getElementById("mainContent").classList.add("visible");
+  } else {
+    document.getElementById("passwordError").classList.add("show");
+    document.getElementById("passwordInput").value = "";
+    setTimeout(()=>document.getElementById("passwordError").classList.remove("show"), 2000);
+  }
+}
+window.addEventListener("load", ()=>{ if (PASSWORD==="") checkPassword(); });
+
+/*** ====== drag & drop ====== ***/
+const dropZone = document.getElementById("dropZone");
+const fileInput = document.getElementById("fileInput");
+dropZone.onclick = () => fileInput.click();
+dropZone.ondragover = (e)=>{ e.preventDefault(); dropZone.classList.add("dragover"); };
+dropZone.ondragleave = ()=> dropZone.classList.remove("dragover");
+dropZone.ondrop = (e)=>{
+  e.preventDefault();
+  dropZone.classList.remove("dragover");
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+};
+fileInput.onchange = (e)=>{ if (e.target.files[0]) handleFile(e.target.files[0]); };
+
+function readAsArrayBuffer(file){
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = ()=> resolve(reader.result);
+    reader.onerror = ()=> reject(reader.error);
+    reader.readAsArrayBuffer(file);
+  });
+}
+function detectHeaderRow(data){
+  const maxScan = Math.min(80, data.length);
+  let best = { idx:0, score:-1 };
+  for (let r=0; r<maxScan; r++){
+    const row = data[r] || [];
+    const cells = row.map(v => String(v ?? ""));
+    let score = 0;
+    const hasCode = cells.some(c => isLikelyCodeHeader(c));
+    const hasProduct = cells.some(c => isLikelyProductHeader(c));
+    const hasPCode = cells.some(c => isLikelyProductCodeHeader(c));
+    const hasCustName = cells.some(c => isLikelyCustomerNameHeader(c));
+    let dayCount = 0;
+    cells.forEach(c => { if (parseDayHeader(c)) dayCount++; });
+    if (hasCode) score += 60;
+    if (hasProduct) score += 25;
+    if (hasPCode) score += 10;
+    if (hasCustName) score += 15;
+    score += Math.min(30, dayCount);
+    score += Math.min(10, Math.floor(cells.length / 5));
+    if (score > best.score) best = { idx:r, score };
+  }
+  return best.idx;
+}
+function findHeaderIndex(headers, predicate){
+  for (let i=0; i<headers.length; i++){
+    if (predicate(headers[i])) return i;
+  }
+  return -1;
+}
+
+async function handleFile(file){
+  try{
+    sheetData = [];
+    headerRow = -1;
+    headers = [];
+    colIndex = { code:-1, product:-1, productCode:-1, qty:-1, customerName:-1 };
+    uniqueCodes = [];
+    codeToFirstLast = new Map();
+    codeAliasToCode = new Map();
+    codeToCustomerName = new Map();
+    maxCodeLen = 0;
+    deliveryCustomers = [];
+    totalDeliveryCount = 0;
+    results = [];
+    mergedResults = [];
+
+    originalFileName = removeExtension(file.name);
+    document.getElementById("courseNameInput").value = originalFileName;
+
+    // ★ ファイル更新日を取得
+    fileLastModified = file.lastModifiedDate || new Date(file.lastModified);
+
+    // ファイル名から日付を抽出
+    const extractedDate = extractDateFromFilename(file.name);
+    const fileDateHintEl = document.getElementById("fileDateHint");
+    const fileDateTextEl = document.getElementById("fileDateText");
+    
+    if (extractedDate) {
+      // ファイル名から日付が取れた場合
+      document.getElementById("yearInput").value = extractedDate.year;
+      document.getElementById("monthInput").value = extractedDate.month;
+      document.getElementById("dayInput").value = extractedDate.day;
+      fileDateHintEl.classList.remove("show");
+    } else {
+      // ★ ファイル名から日付が取れなかった場合
+      // 年だけ現在の年を自動セット、月日は空欄
+      const currentYear = new Date().getFullYear();
+      document.getElementById("yearInput").value = currentYear;
+      document.getElementById("monthInput").value = "";
+      document.getElementById("dayInput").value = "";
+      
+      // ファイル更新日を参考として表示
+      if (fileLastModified) {
+        const fmtDate = formatFullDate(
+          fileLastModified.getFullYear(),
+          fileLastModified.getMonth() + 1,
+          fileLastModified.getDate()
+        );
+        fileDateTextEl.textContent = fmtDate;
+        fileDateHintEl.classList.add("show");
+      } else {
+        fileDateHintEl.classList.remove("show");
+      }
+    }
+    updateDatePreview();
+
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    let workbook;
+
+    if (ext === "csv"){
+      const buf = await readAsArrayBuffer(file);
+      let text = "";
+      try { text = new TextDecoder("utf-8").decode(buf); } catch(_){ text = ""; }
+      if (!text.includes("コード") && !text.includes("宅配")){
+        try { text = new TextDecoder("shift-jis").decode(buf); }
+        catch(_){ text = new TextDecoder("windows-31j").decode(buf); }
+      }
+      workbook = XLSX.read(text, { type:"string" });
+    } else {
+      const buf = await readAsArrayBuffer(file);
+      workbook = XLSX.read(new Uint8Array(buf), { type:"array", cellDates:true });
+    }
+
+    const sheetName = workbook.SheetNames.find(n => n === "全体") || workbook.SheetNames[0];
+    const sheet = workbook.Sheets[sheetName];
+    sheetData = XLSX.utils.sheet_to_json(sheet, { header:1, raw:false, defval:"" });
+    if (!sheetData || sheetData.length === 0) throw new Error("シートにデータがありません");
+
+    headerRow = detectHeaderRow(sheetData);
+    headers = (sheetData[headerRow] || []).map(v => String(v ?? ""));
+
+    colIndex.code = findHeaderIndex(headers, isLikelyCodeHeader);
+    colIndex.product = findHeaderIndex(headers, isLikelyProductHeader);
+    colIndex.productCode = findHeaderIndex(headers, isLikelyProductCodeHeader);
+    colIndex.customerName = findHeaderIndex(headers, isLikelyCustomerNameHeader);
+
+    syncDayColumn();
+    buildCodeIndex();
+    buildDeliveryCustomers();
+
+    if (colIndex.code < 0) throw new Error("顧客コード列が見つかりません");
+    if (colIndex.product < 0) throw new Error("商品名列が見つかりません");
+
+    dropZone.classList.add("loaded");
+    
+    let fileInfoText = `${file.name}（宅配先: ${uniqueCodes.length}件 / 明細: ${Math.max(0, sheetData.length-(headerRow+1))}行）`;
+    if (colIndex.customerName >= 0) {
+      fileInfoText += " ✅顧客名あり";
+    }
+    if (extractedDate) {
+      fileInfoText += " ✅日付検出";
+    }
+    document.getElementById("fileName").textContent = fileInfoText;
+    document.getElementById("fileInfo").classList.add("show");
+    document.getElementById("courseNameRow").classList.add("show");
+    document.getElementById("executeBtn").disabled = false;
+
+    updateDeliveryStatsDisplay();
+    getUseCodeMode();
+    updateTantouRows();
+
+  }catch(err){
+    alert("ファイルの読み込みに失敗しました: " + err.message);
+    document.getElementById("executeBtn").disabled = true;
+  }
+}
+
+function syncDayColumn(){
+  const day = Number(document.getElementById("dayInput").value);
+  if (!Number.isFinite(day) || day<1 || day>31) { colIndex.qty = -1; return; }
+
+  let found = -1;
+  headers.forEach((h, idx)=>{
+    const d = parseDayHeader(h);
+    if (d === day) found = idx;
+  });
+  colIndex.qty = found;
+}
+
+function buildCodeIndex(){
+  uniqueCodes = [];
+  codeToFirstLast = new Map();
+  codeAliasToCode = new Map();
+  codeToCustomerName = new Map();
+  maxCodeLen = 0;
+
+  if (colIndex.code < 0) return;
+
+  for (let r = headerRow + 1; r < sheetData.length; r++){
+    const row = sheetData[r] || [];
+    const code = normCodeValue(row[colIndex.code]);
+    if (!code) continue;
+
+    maxCodeLen = Math.max(maxCodeLen, code.length);
+
+    if (!codeToFirstLast.has(code)){
+      codeToFirstLast.set(code, { first:r, last:r });
+      uniqueCodes.push(code);
+
+      const alias = code.replace(/^0+/, "") || "0";
+      if (!codeAliasToCode.has(alias)) codeAliasToCode.set(alias, code);
+
+      if (colIndex.customerName >= 0){
+        const custName = String(row[colIndex.customerName] ?? "").trim();
+        if (custName) codeToCustomerName.set(code, custName);
+      }
+    } else {
+      codeToFirstLast.get(code).last = r;
+    }
+  }
+}
+
+function buildDeliveryCustomers(){
+  deliveryCustomers = [];
+  totalDeliveryCount = 0;
+
+  if (colIndex.code < 0 || colIndex.qty < 0) return;
+
+  for (const code of uniqueCodes){
+    const range = codeToFirstLast.get(code);
+    if (!range) continue;
+
+    let totalQty = 0;
+    for (let r = range.first; r <= range.last; r++){
+      const row = sheetData[r] || [];
+      const qty = toIntQty(row[colIndex.qty]);
+      totalQty += qty;
+    }
+
+    if (totalQty > 0){
+      deliveryCustomers.push({
+        code: code,
+        rowStart: range.first,
+        rowEnd: range.last,
+        qty: totalQty,
+        customerName: codeToCustomerName.get(code) || ""
+      });
+      totalDeliveryCount++;
+    }
+  }
+}
+
+function updateDeliveryStatsDisplay(){
+  const statsEl = document.getElementById("deliveryStats");
+  const countEl = document.getElementById("deliveryCount");
+  const detailEl = document.getElementById("deliveryDetail");
+  const day = Number(document.getElementById("dayInput").value);
+
+  if (colIndex.qty < 0){
+    statsEl.classList.remove("show");
+    return;
+  }
+
+  statsEl.classList.add("show");
+  countEl.textContent = totalDeliveryCount;
+  
+  const year = parseInt(document.getElementById("yearInput").value);
+  const month = parseInt(document.getElementById("monthInput").value);
+  const fullDate = formatFullDate(year, month, day);
+  
+  if (fullDate) {
+    detailEl.textContent = `${fullDate} に配達がある顧客: ${totalDeliveryCount}軒 / 全${uniqueCodes.length}軒中`;
+  } else {
+    detailEl.textContent = `${day}日に配達がある顧客: ${totalDeliveryCount}軒 / 全${uniqueCodes.length}軒中`;
+  }
+}
+
+function resolveCode(input){
+  const raw = normCodeValue(input);
+  if (!raw) return null;
+  if (codeToFirstLast.has(raw)) return raw;
+
+  const alias = raw.replace(/^0+/, "") || "0";
+  if (codeAliasToCode.has(alias)) return codeAliasToCode.get(alias);
+
+  if (/^\d+$/.test(raw) && maxCodeLen > 0){
+    const padded = raw.padStart(maxCodeLen, "0");
+    if (codeToFirstLast.has(padded)) return padded;
+  }
+  return null;
+}
+
+function countDeliveryInRange(startCode, endCode){
+  if (!startCode || !endCode) return 0;
+  
+  const startPos = uniqueCodes.indexOf(startCode);
+  const endPos = uniqueCodes.indexOf(endCode);
+  if (startPos < 0 || endPos < 0) return 0;
+
+  const fromPos = Math.min(startPos, endPos);
+  const toPos = Math.max(startPos, endPos);
+
+  let count = 0;
+  for (const dc of deliveryCustomers){
+    const pos = uniqueCodes.indexOf(dc.code);
+    if (pos >= fromPos && pos <= toPos) count++;
+  }
+  return count;
+}
+
+function getCustomerName(code){
+  return codeToCustomerName.get(code) || "";
+}
+
+function formatCodeWithName(code){
+  const name = getCustomerName(code);
+  if (name) {
+    return `${code}（${shortenName(name)}）`;
+  }
+  return code;
+}
+
+function switchMode(mode){
+  inputMode = mode;
+  document.getElementById("tabCode").classList.toggle("active", mode === "code");
+  document.getElementById("tabKensu").classList.toggle("active", mode === "kensu");
+  updateTantouRows();
+}
+
+/*** ====== 集計 ====== ***/
+function addToMap(map, mode, code, name, qty){
+  const n = String(name ?? "").trim();
+  const c = String(code ?? "").trim();
+  if (!n || qty <= 0) return;
+
+  let key;
+  let outCode = "";
+  let outName = n;
+
+  if (mode === "code" && c){
+    key = c + "||" + n;
+    outCode = c;
+  } else {
+    key = n;
+  }
+
+  const prev = map.get(key);
+  if (prev){
+    prev.qty += qty;
+  } else {
+    map.set(key, { code: outCode, name: outName, qty: qty });
+  }
+}
+
+function mapToSortedItems(map){
+  const arr = Array.from(map.values());
+  arr.sort((a,b)=>b.qty - a.qty);
+  return arr;
+}
+
+function computeFileTotals(mode){
+  const map = new Map();
+  let total = 0;
+
+  for (let r = headerRow + 1; r < sheetData.length; r++){
+    const row = sheetData[r] || [];
+    const name = row[colIndex.product];
+    const code = (colIndex.productCode >= 0) ? row[colIndex.productCode] : "";
+    const qty  = toIntQty(row[colIndex.qty]);
+    if (String(name ?? "").trim() && qty > 0){
+      addToMap(map, mode, code, name, qty);
+      total += qty;
+    }
+  }
+
+  return { items: mapToSortedItems(map), total };
+}
+
+function computeRangeTotals(mode, startRow, endRow){
+  const map = new Map();
+  let subtotal = 0;
+
+  for (let r = startRow; r <= endRow; r++){
+    const row = sheetData[r] || [];
+    const name = row[colIndex.product];
+    const code = (colIndex.productCode >= 0) ? row[colIndex.productCode] : "";
+    const qty  = toIntQty(row[colIndex.qty]);
+    if (String(name ?? "").trim() && qty > 0){
+      addToMap(map, mode, code, name, qty);
+      subtotal += qty;
+    }
+  }
+
+  return { items: mapToSortedItems(map), subtotal };
+}
+
+function mergeItems(itemsArray, mode){
+  const map = new Map();
+  let total = 0;
+
+  itemsArray.forEach(items => {
+    (items || []).forEach(it => {
+      const key = mode === "code" && it.code ? (it.code + "||" + it.name) : it.name;
+      const prev = map.get(key);
+      if (prev){
+        prev.qty += it.qty;
+      } else {
+        map.set(key, { code: it.code || "", name: it.name, qty: it.qty });
+      }
+      total += it.qty;
+    });
+  });
+
+  return { items: mapToSortedItems(map), total };
+}
+
+/*** ====== tantou rows ====== ***/
+function updateTantouRows(){
+  const n = parseInt(document.getElementById("bunkatsu").value);
+  const grid = document.getElementById("tantouGrid");
+  grid.innerHTML = "";
+
+  if (inputMode === 'code'){
+    for (let i=1; i<=n; i++){
+      const row = document.createElement("div");
+      row.className = "tantou-row";
+      row.innerHTML = `
+        <span class="badge">担当${i}</span>
+        <span>開始</span>
+        <input type="text" id="start${i}" placeholder="例: 0567" oninput="updateCodeModeCount(${i})" style="max-width:100px">
+        <span>〜</span>
+        <span>終了</span>
+        <input type="text" id="end${i}" placeholder="例: 1893" oninput="updateCodeModeCount(${i})" style="max-width:100px">
+        <span class="tantou-count" id="count${i}">0軒</span>
+        <span class="name-label">👤氏名:</span>
+        <input type="text" id="name${i}" class="name-input" placeholder="担当者名">
+      `;
+      grid.appendChild(row);
+    }
+    document.getElementById("kensuSummary").classList.add("hidden");
+  } else {
+    for (let i=1; i<=n; i++){
+      const row = document.createElement("div");
+      row.className = "tantou-row";
+      row.innerHTML = `
+        <span class="badge">担当${i}</span>
+        <span>配達軒数</span>
+        <input type="number" id="kensu${i}" min="0" value="0" oninput="updateKensuMode()">
+        <span>軒</span>
+        <span style="color:var(--text-light)">→</span>
+        <span id="range${i}" style="font-size:12px; color:var(--primary-dark); font-weight:600; min-width:120px">未設定</span>
+        <span class="tantou-count" id="countK${i}">0軒</span>
+        <span class="name-label">👤氏名:</span>
+        <input type="text" id="nameK${i}" class="name-input" placeholder="担当者名">
+      `;
+      grid.appendChild(row);
+    }
+    document.getElementById("kensuSummary").classList.remove("hidden");
+    updateKensuMode();
+  }
+
+  document.getElementById("mergeInfo").classList.remove("show");
+}
+
+function updateCodeModeCount(idx){
+  const startInput = document.getElementById(`start${idx}`);
+  const endInput = document.getElementById(`end${idx}`);
+  const countEl = document.getElementById(`count${idx}`);
+
+  if (!startInput || !endInput || !countEl) return;
+
+  const startCode = resolveCode(startInput.value.trim());
+  const endCode = resolveCode(endInput.value.trim());
+
+  if (!startInput.value.trim() || !endInput.value.trim()){
+    countEl.textContent = "0軒";
+    countEl.className = "tantou-count";
+    return;
+  }
+
+  if (!startCode || !endCode){
+    countEl.textContent = "コード不明";
+    countEl.className = "tantou-count error";
+    return;
+  }
+
+  const count = countDeliveryInRange(startCode, endCode);
+  countEl.textContent = `${count}軒`;
+  countEl.className = "tantou-count" + (count === 0 ? " warning" : "");
+}
+
+function updateKensuMode(){
+  const n = parseInt(document.getElementById("bunkatsu").value);
+  let usedCount = 0;
+  const assignments = [];
+
+  for (let i=1; i<=n; i++){
+    const kensuInput = document.getElementById(`kensu${i}`);
+    const rangeEl = document.getElementById(`range${i}`);
+    const countEl = document.getElementById(`countK${i}`);
+
+    if (!kensuInput || !rangeEl || !countEl) continue;
+
+    const requestedKensu = parseInt(kensuInput.value) || 0;
+
+    if (requestedKensu <= 0){
+      rangeEl.textContent = "未設定";
+      countEl.textContent = "0軒";
+      countEl.className = "tantou-count";
+      assignments.push({ idx:i, start:null, end:null, count:0, requested:0 });
+      continue;
+    }
+
+    const startIdx = usedCount;
+    const endIdx = Math.min(usedCount + requestedKensu - 1, deliveryCustomers.length - 1);
+    const actualCount = Math.max(0, endIdx - startIdx + 1);
+
+    if (startIdx >= deliveryCustomers.length){
+      rangeEl.textContent = "配達顧客不足";
+      countEl.textContent = "0軒";
+      countEl.className = "tantou-count error";
+      assignments.push({ idx:i, start:null, end:null, count:0, requested:requestedKensu });
+    } else {
+      const startCustomer = deliveryCustomers[startIdx];
+      const endCustomer = deliveryCustomers[endIdx];
+      
+      const startCode = startCustomer.code;
+      const endCode = endCustomer.code;
+
+      rangeEl.textContent = `${startCode} 〜 ${endCode}`;
+      countEl.textContent = `${actualCount}軒`;
+      countEl.className = "tantou-count" + (actualCount < requestedKensu ? " warning" : "");
+
+      assignments.push({ 
+        idx:i, 
+        start:startCode, 
+        end:endCode, 
+        count:actualCount, 
+        requested:requestedKensu,
+        startIdx: startIdx,
+        endIdx: endIdx
+      });
+    }
+
+    usedCount += requestedKensu;
+  }
+
+  updateKensuSummary(assignments, usedCount);
+}
+
+function updateKensuSummary(assignments, totalUsed){
+  const content = document.getElementById("kensuSummaryContent");
+  let html = "";
+
+  let totalAssigned = 0;
+  assignments.forEach(a => {
+    totalAssigned += a.count;
+    html += `<div class="summary-row">
+      <span>担当${a.idx}</span>
+      <span>${a.count}軒 ${a.count < a.requested ? `(希望${a.requested}軒)` : ""}</span>
+    </div>`;
+  });
+
+  const remaining = totalDeliveryCount - totalAssigned;
+  const isMatch = remaining === 0 && totalAssigned === totalDeliveryCount;
+
+  html += `<div class="summary-total">
+    <div style="display:flex; justify-content:space-between;">
+      <span>担当合計</span>
+      <span class="${isMatch ? 'match' : 'mismatch'}">${totalAssigned}軒 / ${totalDeliveryCount}軒</span>
+    </div>
+    ${remaining !== 0 ? `<div style="font-size:12px; margin-top:5px; color:${remaining > 0 ? '#c62828' : '#e65100'}">
+      ${remaining > 0 ? `⚠️ 未割当: ${remaining}軒` : `⚠️ 超過: ${Math.abs(remaining)}軒`}
+    </div>` : '<div style="font-size:12px; margin-top:5px; color:#2e7d32">✅ ぴったり割当済み</div>'}
+  </div>`;
+
+  content.innerHTML = html;
+}
+
+updateTantouRows();
+
+function getFullDateString(){
+  const year = parseInt(document.getElementById("yearInput").value);
+  const month = parseInt(document.getElementById("monthInput").value);
+  const day = parseInt(document.getElementById("dayInput").value);
+  
+  const formatted = formatFullDate(year, month, day);
+  return formatted || `${day}日`;
+}
+
+/*** ====== execute ====== ***/
+function execute(){
+  try{
+    syncDayColumn();
+    buildDeliveryCustomers();
+
+    if (colIndex.code < 0) throw new Error("顧客コード列が見つかりません");
+    if (colIndex.product < 0) throw new Error("商品名列が見つかりません");
+    if (colIndex.qty < 0) throw new Error("指定日（〇日）の列が見つかりません");
+
+    const day = Number(document.getElementById("dayInput").value);
+    const mode = getUseCodeMode();
+    const courseName = document.getElementById("courseNameInput").value.trim() || originalFileName || "未設定";
+    const fullDateStr = getFullDateString();
+
+    const fileAll = computeFileTotals(mode);
+
+    const n = parseInt(document.getElementById("bunkatsu").value);
+    results = [];
+    mergedResults = [];
+
+    results.push({
+      rank: 0,
+      title: `📊 ファイル全体集計（${day}日）← 楽配くん配達表と照合`,
+      items: fileAll.items,
+      subtotal: fileAll.total,
+      isTotal: true,
+      isMerged: false,
+      mode,
+      deliveryCount: totalDeliveryCount,
+      tantouName: "",
+      codeRange: "",
+      courseName: courseName,
+      fullDate: fullDateStr,
+      startCode: "",
+      endCode: "",
+      startCustomerName: "",
+      endCustomerName: ""
+    });
+
+    let tantouTotal = 0;
+    let tantouDeliveryTotal = 0;
+
+    const tantouNameToRanks = new Map();
+
+    if (inputMode === 'code'){
+      for (let t=1; t<=n; t++){
+        const sIn = document.getElementById(`start${t}`).value.trim();
+        const eIn = document.getElementById(`end${t}`).value.trim();
+        const tantouName = document.getElementById(`name${t}`).value.trim();
+
+        const startCode = resolveCode(sIn);
+        const endCode   = resolveCode(eIn);
+
+        if (!sIn || !eIn){
+          results.push({ 
+            rank:t, title:`担当${t}：（未入力）`, items:[], subtotal:0, isTotal:false, isMerged:false, mode, 
+            deliveryCount:0, tantouName: tantouName, codeRange: "", courseName: courseName, fullDate: fullDateStr,
+            startCode: "", endCode: "", startCustomerName: "", endCustomerName: ""
+          });
+          continue;
+        }
+        if (!startCode || !endCode){
+          results.push({ 
+            rank:t, title:`担当${t}：${sIn}〜${eIn}（コード不明）`, items:[], subtotal:0, isTotal:false, isMerged:false, mode, 
+            deliveryCount:0, tantouName: tantouName, codeRange: `${sIn}〜${eIn}`, courseName: courseName, fullDate: fullDateStr,
+            startCode: sIn, endCode: eIn, startCustomerName: "", endCustomerName: ""
+          });
+          continue;
+        }
+
+        const startPos = uniqueCodes.indexOf(startCode);
+        const endPos   = uniqueCodes.indexOf(endCode);
+        if (startPos < 0 || endPos < 0){
+          results.push({ 
+            rank:t, title:`担当${t}：${startCode}〜${endCode}（範囲不明）`, items:[], subtotal:0, isTotal:false, isMerged:false, mode, 
+            deliveryCount:0, tantouName: tantouName, codeRange: `${startCode}〜${endCode}`, courseName: courseName, fullDate: fullDateStr,
+            startCode: startCode, endCode: endCode, startCustomerName: "", endCustomerName: ""
+          });
+          continue;
+        }
+
+        const fromPos = Math.min(startPos, endPos);
+        const toPos   = Math.max(startPos, endPos);
+
+        const startRow = codeToFirstLast.get(uniqueCodes[fromPos]).first;
+        const endRow   = codeToFirstLast.get(uniqueCodes[toPos]).last;
+
+        const r = computeRangeTotals(mode, startRow, endRow);
+        tantouTotal += r.subtotal;
+
+        const deliveryCount = countDeliveryInRange(startCode, endCode);
+        tantouDeliveryTotal += deliveryCount;
+
+        const startCustomerName = getCustomerName(startCode);
+        const endCustomerName = getCustomerName(endCode);
+
+        let titleText = `担当${t}：${formatCodeWithName(startCode)} 〜 ${formatCodeWithName(endCode)}（${deliveryCount}軒）`;
+
+        const resultObj = {
+          rank:t,
+          title: titleText,
+          items: r.items,
+          subtotal: r.subtotal,
+          isTotal:false,
+          isMerged:false,
+          mode,
+          deliveryCount: deliveryCount,
+          tantouName: tantouName,
+          codeRange: `${startCode} 〜 ${endCode}`,
+          courseName: courseName,
+          fullDate: fullDateStr,
+          startCode: startCode,
+          endCode: endCode,
+          startCustomerName: startCustomerName,
+          endCustomerName: endCustomerName
+        };
+
+        results.push(resultObj);
+
+        if (tantouName) {
+          if (!tantouNameToRanks.has(tantouName)) {
+            tantouNameToRanks.set(tantouName, []);
+          }
+          tantouNameToRanks.get(tantouName).push(resultObj);
+        }
+      }
+    } else {
+      let usedCount = 0;
+
+      for (let t=1; t<=n; t++){
+        const kensuInput = document.getElementById(`kensu${t}`);
+        const tantouName = document.getElementById(`nameK${t}`).value.trim();
+        const requestedKensu = parseInt(kensuInput?.value) || 0;
+
+        if (requestedKensu <= 0){
+          results.push({ 
+            rank:t, title:`担当${t}：（未設定）`, items:[], subtotal:0, isTotal:false, isMerged:false, mode, 
+            deliveryCount:0, tantouName: tantouName, codeRange: "", courseName: courseName, fullDate: fullDateStr,
+            startCode: "", endCode: "", startCustomerName: "", endCustomerName: ""
+          });
+          continue;
+        }
+
+        const startIdx = usedCount;
+        const endIdx = Math.min(usedCount + requestedKensu - 1, deliveryCustomers.length - 1);
+
+        if (startIdx >= deliveryCustomers.length){
+          results.push({ 
+            rank:t, title:`担当${t}：（配達顧客不足）`, items:[], subtotal:0, isTotal:false, isMerged:false, mode, 
+            deliveryCount:0, tantouName: tantouName, codeRange: "", courseName: courseName, fullDate: fullDateStr,
+            startCode: "", endCode: "", startCustomerName: "", endCustomerName: ""
+          });
+          usedCount += requestedKensu;
+          continue;
+        }
+
+        const startCustomer = deliveryCustomers[startIdx];
+        const endCustomer = deliveryCustomers[endIdx];
+        const actualCount = endIdx - startIdx + 1;
+
+        const startCode = startCustomer.code;
+        const endCode = endCustomer.code;
+
+        const startPos = uniqueCodes.indexOf(startCode);
+        const endPos = uniqueCodes.indexOf(endCode);
+        const fromPos = Math.min(startPos, endPos);
+        const toPos = Math.max(startPos, endPos);
+
+        const startRow = codeToFirstLast.get(uniqueCodes[fromPos]).first;
+        const endRow = codeToFirstLast.get(uniqueCodes[toPos]).last;
+
+        const r = computeRangeTotals(mode, startRow, endRow);
+        tantouTotal += r.subtotal;
+        tantouDeliveryTotal += actualCount;
+
+        const startCustomerName = startCustomer.customerName;
+        const endCustomerName = endCustomer.customerName;
+
+        let titleText = `担当${t}：${formatCodeWithName(startCode)} 〜 ${formatCodeWithName(endCode)}（${actualCount}軒）`;
+
+        const resultObj = {
+          rank:t,
+          title: titleText,
+          items: r.items,
+          subtotal: r.subtotal,
+          isTotal:false,
+          isMerged:false,
+          mode,
+          deliveryCount: actualCount,
+          tantouName: tantouName,
+          codeRange: `${startCode} 〜 ${endCode}`,
+          courseName: courseName,
+          fullDate: fullDateStr,
+          startCode: startCode,
+          endCode: endCode,
+          startCustomerName: startCustomerName,
+          endCustomerName: endCustomerName
+        };
+
+        results.push(resultObj);
+
+        if (tantouName) {
+          if (!tantouNameToRanks.has(tantouName)) {
+            tantouNameToRanks.set(tantouName, []);
+          }
+          tantouNameToRanks.get(tantouName).push(resultObj);
+        }
+
+        usedCount += requestedKensu;
+      }
+    }
+
+    tantouNameToRanks.forEach((tantouList, tantouName) => {
+      if (tantouList.length >= 2) {
+        const itemsArray = tantouList.map(t => t.items);
+        const merged = mergeItems(itemsArray, mode);
+
+        const rankNumbers = tantouList.map(t => t.rank).sort((a,b)=>a-b);
+        const totalDelivery = tantouList.reduce((sum, t) => sum + t.deliveryCount, 0);
+
+        mergedResults.push({
+          rank: 100 + rankNumbers[0],
+          title: `🔗【合算】${tantouName}（担当${rankNumbers.join('+')}）`,
+          items: merged.items,
+          subtotal: merged.total,
+          isTotal: false,
+          isMerged: true,
+          mode,
+          deliveryCount: totalDelivery,
+          tantouName: tantouName,
+          mergedRanks: rankNumbers,
+          courseName: courseName,
+          fullDate: fullDateStr
+        });
+      }
+    });
+
+    const mergeInfoEl = document.getElementById("mergeInfo");
+    const mergeInfoContent = document.getElementById("mergeInfoContent");
+    
+    if (mergedResults.length > 0) {
+      mergeInfoEl.classList.add("show");
+      let mergeHtml = "";
+      mergedResults.forEach(mr => {
+        mergeHtml += `<div class="merge-item">
+          <strong>${mr.tantouName}</strong>：担当${mr.mergedRanks.join(' + ')} → 合計 ${mr.deliveryCount}軒 / ${mr.subtotal}本
+        </div>`;
+      });
+      mergeInfoContent.innerHTML = mergeHtml;
+    } else {
+      mergeInfoEl.classList.remove("show");
+    }
+
+    const tantouResult = document.getElementById("tantouCheckResult");
+    tantouResult.classList.add("show");
+
+    if (tantouTotal === fileAll.total){
+      tantouResult.className = "check-result show success";
+      tantouResult.querySelector(".icon").textContent = "✅";
+      tantouResult.querySelector(".text").textContent = "担当範囲チェックOK（担当合計 = ファイル全体）";
+      tantouResult.querySelector(".detail").textContent = `商品数: 担当合計 ${tantouTotal} = ファイル全体 ${fileAll.total} / 配達軒数: ${tantouDeliveryTotal} / ${totalDeliveryCount}軒`;
+    } else {
+      tantouResult.className = "check-result show error";
+      tantouResult.querySelector(".icon").textContent = "❌";
+      tantouResult.querySelector(".text").textContent = "担当範囲チェックNG（範囲外の顧客がいます）";
+      tantouResult.querySelector(".detail").textContent =
+        `商品数: 担当合計 ${tantouTotal} ≠ ファイル全体 ${fileAll.total}（差分 ${Math.abs(tantouTotal - fileAll.total)}） / 配達軒数: ${tantouDeliveryTotal} / ${totalDeliveryCount}軒`;
+    }
+
+    displayResults();
+
+  }catch(err){
+    alert("実行できません: " + err.message);
+  }
+}
+
+function displayResults(){
+  const grid = document.getElementById("resultsGrid");
+  grid.innerHTML = "";
+
+  const sorted = [...results].sort((a,b)=>a.rank-b.rank);
+  const mode = (sorted[0] && sorted[0].mode) ? sorted[0].mode : "name";
+  const showCode = (mode === "code");
+
+  sorted.forEach(r=>{
+    const box = document.createElement("div");
+    box.className = "result-box" + (r.isTotal ? " total" : "") + (r.isMerged ? " merged" : "");
+
+    let total = 0;
+    let rows = "";
+
+    (r.items || []).forEach(it=>{
+      total += it.qty;
+      if (showCode){
+        rows += `<tr><td>${escapeHtml(it.code || "")}</td><td>${escapeHtml(it.name)}</td><td>${it.qty}</td></tr>`;
+      } else {
+        rows += `<tr><td>${escapeHtml(it.name)}</td><td>${it.qty}</td></tr>`;
+      }
+    });
+
+    if (showCode){
+      rows += `<tr class="sum-row"><td colspan="2">合計</td><td>${total}</td></tr>`;
+    } else {
+      rows += `<tr class="sum-row"><td>合計</td><td>${total}</td></tr>`;
+    }
+
+    const thead = showCode
+      ? `<thead><tr><th>商品コード</th><th>商品名称</th><th>数量</th></tr></thead>`
+      : `<thead><tr><th>商品名称</th><th>数量</th></tr></thead>`;
+
+    const nameDisplay = r.tantouName ? `<div style="font-size:12px; padding:8px 15px; background:rgba(255,255,255,0.5);">👤 ${escapeHtml(r.tantouName)}</div>` : "";
+
+    box.innerHTML = `
+      <div class="result-header">${escapeHtml(r.title)}</div>
+      ${nameDisplay}
+      <table class="result-table">${thead}<tbody>${rows}</tbody></table>
+    `;
+    grid.appendChild(box);
+  });
+
+  mergedResults.forEach(r=>{
+    const box = document.createElement("div");
+    box.className = "result-box merged";
+
+    let total = 0;
+    let rows = "";
+
+    (r.items || []).forEach(it=>{
+      total += it.qty;
+      if (showCode){
+        rows += `<tr><td>${escapeHtml(it.code || "")}</td><td>${escapeHtml(it.name)}</td><td>${it.qty}</td></tr>`;
+      } else {
+        rows += `<tr><td>${escapeHtml(it.name)}</td><td>${it.qty}</td></tr>`;
+      }
+    });
+
+    if (showCode){
+      rows += `<tr class="sum-row"><td colspan="2">合計</td><td>${total}</td></tr>`;
+    } else {
+      rows += `<tr class="sum-row"><td>合計</td><td>${total}</td></tr>`;
+    }
+
+    const thead = showCode
+      ? `<thead><tr><th>商品コード</th><th>商品名称</th><th>数量</th></tr></thead>`
+      : `<thead><tr><th>商品名称</th><th>数量</th></tr></thead>`;
+
+    box.innerHTML = `
+      <div class="result-header">${escapeHtml(r.title)}</div>
+      <table class="result-table">${thead}<tbody>${rows}</tbody></table>
+    `;
+    grid.appendChild(box);
+  });
+
+  document.getElementById("resultCard").classList.remove("hidden");
+  document.getElementById("resultCard").scrollIntoView({ behavior:"smooth" });
+}
+
+/*** ====== excel ====== ***/
+async function downloadExcel(){
+  if (!results || results.length === 0){
+    alert("先に集計を実行してください");
+    return;
+  }
+
+  const mode = results[0].mode || "name";
+  const showCode = (mode === "code");
+  const courseName = results[0].courseName || "未設定";
+  const fullDateStr = results[0].fullDate || "";
+
+  const workbook = new ExcelJS.Workbook();
+  const borderStyle = { top:{style:"thin"}, left:{style:"thin"}, bottom:{style:"thin"}, right:{style:"thin"} };
+
+  function styleHeaderRow(ws, rowNum, colCount){
+    for (let c=1; c<=colCount; c++){
+      const cell = ws.getCell(rowNum, c);
+      cell.font = { bold:true };
+      cell.fill = { type:"pattern", pattern:"solid", fgColor:{ argb:"FFE0E0E0" } };
+      cell.border = borderStyle;
+      cell.alignment = { horizontal:"center" };
+    }
+  }
+
+  function styleSumRow(ws, rowNum, colCount){
+    for (let c=1; c<=colCount; c++){
+      const cell = ws.getCell(rowNum, c);
+      cell.font = { bold:true };
+      cell.fill = { type:"pattern", pattern:"solid", fgColor:{ argb:"FFFFF3CD" } };
+      cell.border = borderStyle;
+      if (c === colCount) cell.alignment = { horizontal:"right" };
+    }
+  }
+
+  function writeSheetHeader(ws, r, startRow){
+    let row = startRow;
+
+    ws.getCell(row, 1).value = `コース名: ${courseName}`;
+    ws.getCell(row, 1).font = { bold:true, size:12, color:{ argb:"FF1565C0" } };
+    row++;
+
+    if (!r.isTotal && r.tantouName){
+      ws.getCell(row, 1).value = `担当者: ${r.tantouName}`;
+      ws.getCell(row, 1).font = { bold:true, size:11, color:{ argb:"FF2E7D32" } };
+      row++;
+    }
+
+    if (!r.isTotal && !r.isMerged && r.codeRange){
+      let rangeText = `範囲: ${r.startCode}`;
+      if (r.startCustomerName) rangeText += `（${r.startCustomerName}）`;
+      rangeText += ` 〜 ${r.endCode}`;
+      if (r.endCustomerName) rangeText += `（${r.endCustomerName}）`;
+      rangeText += `（${r.deliveryCount}軒）`;
+      ws.getCell(row, 1).value = rangeText;
+      ws.getCell(row, 1).font = { size:10, color:{ argb:"FF757575" } };
+      row++;
+    }
+
+    if (r.isMerged && r.mergedRanks){
+      ws.getCell(row, 1).value = `合算: 担当${r.mergedRanks.join(' + ')}（計${r.deliveryCount}軒）`;
+      ws.getCell(row, 1).font = { size:10, color:{ argb:"FF7B1FA2" } };
+      row++;
+    }
+
+    row++;
+    return row;
+  }
+
+  function writeProductBlock(ws, startRow, title, items, isTotal, isMerged, forAllSheet = false){
+    let r = startRow;
+
+    ws.getCell(r, 1).value = title;
+    ws.getCell(r, 1).font = { bold:true, size:14, color:{ argb:"FFFFFFFF" } };
+    
+    let bgColor = "FF4FC3F7";
+    if (isTotal) bgColor = "FF66BB6A";
+    if (isMerged) bgColor = "FFAB47BC";
+    
+    ws.getCell(r, 1).fill = { type:"pattern", pattern:"solid", fgColor:{ argb: bgColor } };
+    
+    if (forAllSheet) {
+      for(let c=2; c<=4; c++){
+        ws.getCell(r, c).fill = ws.getCell(r, 1).fill;
+      }
+      ws.mergeCells(r, 1, r, 4);
+    } else {
+      if (showCode){
+        for(let c=2; c<=3; c++) ws.getCell(r, c).fill = ws.getCell(r, 1).fill;
+        ws.mergeCells(r, 1, r, 3);
+      } else {
+        ws.getCell(r, 2).fill = ws.getCell(r, 1).fill;
+        ws.mergeCells(r, 1, r, 2);
+      }
+    }
+    r++;
+
+    if (forAllSheet) {
+      if (showCode) {
+        ws.getCell(r, 1).value = "商品コード";
+        ws.getCell(r, 2).value = "商品名称";
+        ws.mergeCells(r, 2, r, 3);
+        ws.getCell(r, 4).value = "数量";
+        styleHeaderRow(ws, r, 4);
+      } else {
+        ws.getCell(r, 1).value = "商品名称";
+        ws.mergeCells(r, 1, r, 3);
+        ws.getCell(r, 4).value = "数量";
+        styleHeaderRow(ws, r, 4);
+      }
+    } else {
+      if (showCode){
+        ws.getCell(r, 1).value = "商品コード";
+        ws.getCell(r, 2).value = "商品名称";
+        ws.getCell(r, 3).value = "数量";
+        styleHeaderRow(ws, r, 3);
+      } else {
+        ws.getCell(r, 1).value = "商品名称";
+        ws.getCell(r, 2).value = "数量";
+        styleHeaderRow(ws, r, 2);
+      }
+    }
+    r++;
+
+    let total = 0;
+    (items || []).forEach(it=>{
+      total += it.qty;
+      if (forAllSheet) {
+        if (showCode) {
+          ws.getCell(r, 1).value = it.code || "";
+          ws.getCell(r, 2).value = it.name;
+          ws.mergeCells(r, 2, r, 3);
+          ws.getCell(r, 4).value = it.qty;
+          ws.getCell(r, 4).alignment = { horizontal:"right" };
+          for(let c=1; c<=4; c++) ws.getCell(r, c).border = borderStyle;
+        } else {
+          ws.getCell(r, 1).value = it.name;
+          ws.mergeCells(r, 1, r, 3);
+          ws.getCell(r, 4).value = it.qty;
+          ws.getCell(r, 4).alignment = { horizontal:"right" };
+          for(let c=1; c<=4; c++) ws.getCell(r, c).border = borderStyle;
+        }
+      } else {
+        if (showCode) {
+          ws.getCell(r, 1).value = it.code || "";
+          ws.getCell(r, 2).value = it.name;
+          ws.getCell(r, 3).value = it.qty;
+          ws.getCell(r, 3).alignment = { horizontal:"right" };
+          for(let c=1; c<=3; c++) ws.getCell(r, c).border = borderStyle;
+        } else {
+          ws.getCell(r, 1).value = it.name;
+          ws.getCell(r, 2).value = it.qty;
+          ws.getCell(r, 2).alignment = { horizontal:"right" };
+          for(let c=1; c<=2; c++) ws.getCell(r, c).border = borderStyle;
+        }
+      }
+      r++;
+    });
+
+    if (forAllSheet) {
+      ws.getCell(r, 1).value = "合計";
+      ws.mergeCells(r, 1, r, 3);
+      ws.getCell(r, 4).value = total;
+      styleSumRow(ws, r, 4);
+    } else {
+      if (showCode) {
+        ws.getCell(r, 1).value = "合計";
+        ws.mergeCells(r, 1, r, 2);
+        ws.getCell(r, 3).value = total;
+        styleSumRow(ws, r, 3);
+      } else {
+        ws.getCell(r, 1).value = "合計";
+        ws.getCell(r, 2).value = total;
+        styleSumRow(ws, r, 2);
+      }
+    }
+    r += 2;
+
+    return r;
+  }
+
+  function writeSummary(ws, startRow){
+    let r = startRow;
+
+    ws.getCell(r, 1).value = "📋 配達サマリー";
+    ws.getCell(r, 1).font = { bold:true, size:16, color:{ argb:"FFFFFFFF" } };
+    ws.getCell(r, 1).fill = { type:"pattern", pattern:"solid", fgColor:{ argb:"FF7B1FA2" } };
+    for(let c=2; c<=5; c++){
+      ws.getCell(r, c).fill = ws.getCell(r, 1).fill;
+    }
+    ws.mergeCells(r, 1, r, 5);
+    r++;
+
+    ws.getCell(r, 1).value = `コース名: ${courseName}`;
+    ws.getCell(r, 1).font = { bold:true, size:12, color:{ argb:"FF1565C0" } };
+    r++;
+
+    ws.getCell(r, 1).value = `配達日: ${fullDateStr}`;
+    ws.getCell(r, 1).font = { bold:true, size:11 };
+    r++;
+
+    ws.getCell(r, 1).value = `総配達軒数: ${totalDeliveryCount}軒`;
+    ws.getCell(r, 1).font = { size:11 };
+    r++;
+
+    r++;
+
+    ws.getCell(r, 1).value = "担当";
+    ws.getCell(r, 2).value = "担当者名";
+    ws.getCell(r, 3).value = "範囲";
+    ws.getCell(r, 4).value = "軒数";
+    ws.getCell(r, 5).value = "商品数";
+    for(let c=1; c<=5; c++){
+      ws.getCell(r, c).font = { bold:true };
+      ws.getCell(r, c).fill = { type:"pattern", pattern:"solid", fgColor:{ argb:"FFE0E0E0" } };
+      ws.getCell(r, c).border = borderStyle;
+      ws.getCell(r, c).alignment = { horizontal:"center" };
+    }
+    r++;
+
+    const tantouResults = results.filter(res => !res.isTotal).sort((a,b)=>a.rank-b.rank);
+    tantouResults.forEach(res => {
+      ws.getCell(r, 1).value = `担当${res.rank}`;
+      ws.getCell(r, 2).value = res.tantouName || "（未入力）";
+      
+      let rangeText = "";
+      if (res.startCode && res.endCode) {
+        rangeText = `${res.startCode}`;
+        if (res.startCustomerName) rangeText += `(${shortenName(res.startCustomerName, 4)})`;
+        rangeText += `〜${res.endCode}`;
+        if (res.endCustomerName) rangeText += `(${shortenName(res.endCustomerName, 4)})`;
+      } else {
+        rangeText = "（未設定）";
+      }
+      ws.getCell(r, 3).value = rangeText;
+      
+      ws.getCell(r, 4).value = res.deliveryCount;
+      ws.getCell(r, 5).value = res.subtotal;
+      for(let c=1; c<=5; c++){
+        ws.getCell(r, c).border = borderStyle;
+      }
+      ws.getCell(r, 4).alignment = { horizontal:"right" };
+      ws.getCell(r, 5).alignment = { horizontal:"right" };
+      r++;
+    });
+
+    if (mergedResults.length > 0) {
+      r++;
+      ws.getCell(r, 1).value = "【合算】";
+      ws.getCell(r, 1).font = { bold:true, color:{ argb:"FF7B1FA2" } };
+      r++;
+
+      mergedResults.forEach(mr => {
+        ws.getCell(r, 1).value = `担当${mr.mergedRanks.join('+')}`;
+        ws.getCell(r, 2).value = mr.tantouName;
+        ws.getCell(r, 3).value = "（合算）";
+        ws.getCell(r, 4).value = mr.deliveryCount;
+        ws.getCell(r, 5).value = mr.subtotal;
+        for(let c=1; c<=5; c++){
+          ws.getCell(r, c).border = borderStyle;
+          ws.getCell(r, c).fill = { type:"pattern", pattern:"solid", fgColor:{ argb:"FFF3E5F5" } };
+        }
+        ws.getCell(r, 4).alignment = { horizontal:"right" };
+        ws.getCell(r, 5).alignment = { horizontal:"right" };
+        r++;
+      });
+    }
+
+    r += 2;
+    return r;
+  }
+
+  results.forEach(r=>{
+    const sheetName = r.rank===0 ? "全体集計" : `担当${r.rank}`;
+    const ws = workbook.addWorksheet(sheetName);
+
+    ws.columns = showCode
+      ? [{ width: 14 }, { width: 35 }, { width: 10 }]
+      : [{ width: 35 }, { width: 10 }];
+
+    let rowPtr = writeSheetHeader(ws, r, 1);
+    writeProductBlock(ws, rowPtr, r.title, r.items, r.isTotal, r.isMerged, false);
+  });
+
+  mergedResults.forEach(mr => {
+    const sheetName = `${mr.tantouName}（担当${mr.mergedRanks.join('+')}）`;
+    const safeSheetName = sheetName.length > 31 ? sheetName.substring(0, 31) : sheetName;
+    const ws = workbook.addWorksheet(safeSheetName);
+
+    ws.columns = showCode
+      ? [{ width: 14 }, { width: 35 }, { width: 10 }]
+      : [{ width: 35 }, { width: 10 }];
+
+    let rowPtr = writeSheetHeader(ws, mr, 1);
+    writeProductBlock(ws, rowPtr, mr.title, mr.items, false, true, false);
+  });
+
+  const allWs = workbook.addWorksheet("縦表示（通し）");
+  allWs.columns = [
+    { width: 12 },
+    { width: 12 },
+    { width: 25 },
+    { width: 10 },
+    { width: 10 }
+  ];
+
+  let rowPtr = 1;
+
+  rowPtr = writeSummary(allWs, rowPtr);
+
+  allWs.getCell(rowPtr, 1).value = "─".repeat(40);
+  allWs.getCell(rowPtr, 1).font = { color:{ argb:"FFBDBDBD" } };
+  rowPtr += 2;
+
+  results
+    .slice()
+    .sort((a,b)=>a.rank-b.rank)
+    .forEach(r=>{
+      if (!r.isTotal && r.tantouName){
+        allWs.getCell(rowPtr, 1).value = `👤 担当者: ${r.tantouName}`;
+        allWs.getCell(rowPtr, 1).font = { bold:true, size:11, color:{ argb:"FF2E7D32" } };
+        rowPtr++;
+      }
+      rowPtr = writeProductBlock(allWs, rowPtr, r.title, r.items, r.isTotal, r.isMerged, true);
+    });
+
+  if (mergedResults.length > 0) {
+    allWs.getCell(rowPtr, 1).value = "═".repeat(40);
+    allWs.getCell(rowPtr, 1).font = { color:{ argb:"FF7B1FA2" } };
+    rowPtr += 2;
+
+    allWs.getCell(rowPtr, 1).value = "🔗 同名担当の合算";
+    allWs.getCell(rowPtr, 1).font = { bold:true, size:14, color:{ argb:"FF7B1FA2" } };
+    rowPtr += 2;
+
+    mergedResults.forEach(mr => {
+      rowPtr = writeProductBlock(allWs, rowPtr, mr.title, mr.items, false, true, true);
+    });
+  }
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  saveAs(blob, `配達分割結果_${courseName}.xlsx`);
+}
+</script>
+</body>
+</html>
